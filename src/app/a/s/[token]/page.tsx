@@ -5,6 +5,7 @@ import AppPitch from '@/components/common/AppPitch';
 import { formatCurrencyAmount } from '@/lib/currencyUtils';
 import { isLinkPreview, loadShareLink } from './data';
 import PaymentMethodList from './PaymentMethodList';
+import SettleUpView from './SettleUpView';
 
 export const runtime = 'edge';
 
@@ -19,9 +20,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const link = await loadShareLink(token, { countOpen: false });
   if (!link) return { title: 'Combifi' };
   const title =
-    link.kind === 'remind'
-      ? `${link.sharedBy.name} sent you a reminder · ${link.groupName}`
-      : `Settle up · ${link.groupName}`;
+    link.kind === 'settle'
+      ? `${link.sharedBy.name} asked you to settle up`
+      : link.kind === 'remind'
+        ? `${link.sharedBy.name} sent you a reminder · ${link.groupName}`
+        : `Settle up · ${link.groupName}`;
   return {
     title,
     description: 'Split bills and settle up with friends in Combifi.',
@@ -55,6 +58,23 @@ export default async function SharedSettleUpPage({ params }: Props) {
           heading="Split bills with friends"
           body="Combifi keeps track of who paid and who owes, so nobody has to."
         />
+      </Shell>
+    );
+  }
+
+  if (link.kind === 'settle') {
+    return (
+      <Shell
+        title={`Settle up with ${link.sharedBy.name}`}
+        subtitle="Everything between the two of you, in one place"
+      >
+        <SettleUpView initial={link} token={token}>
+          <AppPitch
+            heading="Keep track in Combifi"
+            body={`See what you and ${link.sharedBy.name} owe each other as it changes, and settle in a tap.`}
+            appPath={appPath}
+          />
+        </SettleUpView>
       </Shell>
     );
   }
