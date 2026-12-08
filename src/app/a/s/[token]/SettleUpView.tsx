@@ -61,16 +61,27 @@ export default function SettleUpView({
 
   const pay = (request: PayRequest) => {
     setError(null);
+    // What the confirm sheet showed: the Worker refuses if it has changed.
+    const expected = shownAmount(request);
     startTransition(async () => {
       // Pay by the item's stable id: on a link to a person the list is live,
       // so a position could point at another item by the time it's tapped.
       const itemId =
         'itemIndex' in request ? link.items[request.itemIndex]?.id : undefined;
-      const next = token
-        ? await markSettleUpPaid(token, itemId ? { itemId } : request)
-        : simulatePaid(link, request);
-      if (next) setLink(next);
-      else setError('That didn’t go through. Please try again.');
+      const result = token
+        ? await markSettleUpPaid(
+            token,
+            itemId ? { itemId, expected } : { ...request, expected }
+          )
+        : { status: 'paid' as const, link: simulatePaid(link, request) };
+      if (!result) setError('That didn’t go through. Please try again.');
+      else {
+        setLink(result.link);
+        if (result.status === 'changed')
+          setError(
+            `${sharer} updated what you owe, so nothing was marked paid. Check the new amount and try again.`
+          );
+      }
       setConfirming(null);
     });
   };
@@ -82,17 +93,15 @@ export default function SettleUpView({
           (item) => item.currency === confirming.currency && owesYou(item)
         )
       : [];
+  const shownAmount = (request: PayRequest) =>
+    'itemIndex' in request
+      ? (link.items[request.itemIndex]?.remaining ?? 0)
+      : (link.totals.find((total) => total.currency === request.currency)
+          ?.amount ?? 0);
   const confirmLabel = confirming
     ? 'itemIndex' in confirming
-      ? (() => {
-          const item = link.items[confirming.itemIndex];
-          return `${formatCurrencyAmount(item.remaining, item.currency)} for ${item.label}`;
-        })()
-      : formatCurrencyAmount(
-          link.totals.find((total) => total.currency === confirming.currency)
-            ?.amount ?? 0,
-          confirming.currency
-        )
+      ? `${formatCurrencyAmount(shownAmount(confirming), link.items[confirming.itemIndex].currency)} for ${link.items[confirming.itemIndex].label}`
+      : formatCurrencyAmount(shownAmount(confirming), confirming.currency)
     : '';
 
   if (link.status === 'expired') {
