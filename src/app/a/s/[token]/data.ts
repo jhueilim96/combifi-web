@@ -40,6 +40,8 @@ export type ShareLink = {
 
 /** One group or split on a settle up link, as it stands now. */
 export type SettleItem = {
+  /** Stable id from the Worker (group:…, split:…); older Workers send none. */
+  id?: string;
   index: number;
   kind: 'group' | 'split';
   label: string;
@@ -52,6 +54,8 @@ export type SettleItem = {
   /** What is still owed now. */
   remaining: number;
   settled: boolean;
+  /** owe: the sharer owes the friend this one (it lowers the total). */
+  direction?: 'owed' | 'owe';
 };
 
 /**
@@ -67,7 +71,10 @@ export type SettleLink = {
   expiresAt: string;
   /** Some amount differs from what was sent. */
   changed: boolean;
+  /** Net per currency the friend owes. */
   totals: { currency: string; amount: number }[];
+  /** Net per currency the sharer owes the friend (older Workers send none). */
+  credits?: { currency: string; amount: number }[];
   items: SettleItem[];
   paymentMethods: SharePaymentMethod[];
 };

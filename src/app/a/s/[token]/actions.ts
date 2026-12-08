@@ -9,7 +9,7 @@ import { SHARE_TOKEN, withFreshImages, type SettleLink } from './data';
  */
 export async function markSettleUpPaid(
   token: string,
-  request: { itemIndex: number } | { currency: string }
+  request: { itemIndex: number } | { itemId: string } | { currency: string }
 ): Promise<SettleLink | null> {
   if (!SHARE_TOKEN.test(token)) return null;
   const response = await fetch(

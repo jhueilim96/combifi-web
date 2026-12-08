@@ -33,8 +33,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /**
- * A link shared from the app's Settle up (https://m.combifi.app/a/s/<token>).
- * The app opens it directly when installed; this page is for everyone else.
+ * A link shared from the app (https://m.combifi.app/a/s/<token>). The app
+ * opens group links directly when installed; settle up links always open
+ * here, and this page is for everyone without the app.
  * It shows the payments as they were when shared (dated): a reminder shows
  * the one payment asked for; a group link shows the whole plan, and tapping a
  * payment shows how to pay. Only the sharer's payment details are shown.

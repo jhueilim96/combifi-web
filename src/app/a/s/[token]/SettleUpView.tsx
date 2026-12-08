@@ -54,14 +54,20 @@ export default function SettleUpView({
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const sharer = link.sharedBy.name;
+  const credits = link.credits ?? [];
+  const owesYou = (item: SettleItem) => item.direction === 'owe';
   const open = link.items.filter((item) => !item.settled);
   const settled = link.items.filter((item) => item.settled);
 
   const pay = (request: PayRequest) => {
     setError(null);
     startTransition(async () => {
+      // Pay by the item's stable id: on a link to a person the list is live,
+      // so a position could point at another item by the time it's tapped.
+      const itemId =
+        'itemIndex' in request ? link.items[request.itemIndex]?.id : undefined;
       const next = token
-        ? await markSettleUpPaid(token, request)
+        ? await markSettleUpPaid(token, itemId ? { itemId } : request)
         : simulatePaid(link, request);
       if (next) setLink(next);
       else setError('That didn’t go through. Please try again.');
@@ -69,6 +75,13 @@ export default function SettleUpView({
     });
   };
 
+  // Paying a currency settles both ways: say what it covers.
+  const nettedWith =
+    confirming && 'currency' in confirming
+      ? open.filter(
+          (item) => item.currency === confirming.currency && owesYou(item)
+        )
+      : [];
   const confirmLabel = confirming
     ? 'itemIndex' in confirming
       ? (() => {
@@ -98,7 +111,22 @@ export default function SettleUpView({
     <>
       {/* Total first: what is still owed, per currency. */}
       <section className={`${card} p-5`} aria-live="polite">
-        {link.totals.length === 0 ? (
+        {link.totals.length === 0 && credits.length > 0 ? (
+          <div className="flex flex-col items-center gap-1 py-2 text-center">
+            <p className="text-sm text-gray-600">
+              Hi {link.friendName}, {sharer} owes you
+            </p>
+            {credits.map((credit) => (
+              <p
+                key={credit.currency}
+                className="text-3xl font-semibold tabular-nums text-gray-900"
+              >
+                {formatCurrencyAmount(credit.amount, credit.currency)}
+              </p>
+            ))}
+            <p className="text-sm text-gray-500">Nothing for you to pay.</p>
+          </div>
+        ) : link.totals.length === 0 ? (
           <div className="flex flex-col items-center gap-2 py-2 text-center">
             <span className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
               <Check size={24} />
@@ -123,6 +151,14 @@ export default function SettleUpView({
                 </p>
               ))}
             </div>
+            {open.some(owesYou) ? (
+              <p className="mt-1 text-xs text-gray-500">
+                After what {sharer} owes you
+                {credits.length > 0
+                  ? ` (and ${sharer} owes you ${credits.map((c) => formatCurrencyAmount(c.amount, c.currency)).join(' + ')})`
+                  : ''}
+              </p>
+            ) : null}
             <p className="mt-2 text-xs text-gray-500">
               {link.changed
                 ? `Updated since ${sharer} sent this on ${formatDate(link.sharedAt)}`
@@ -179,6 +215,7 @@ export default function SettleUpView({
               <ItemRow
                 key={item.index}
                 item={item}
+                sharer={sharer}
                 disabled={pending}
                 onPay={() => setConfirming({ itemIndex: item.index })}
               />
@@ -209,6 +246,9 @@ export default function SettleUpView({
                 Mark {confirmLabel} as paid?
               </p>
               <p className="text-sm text-gray-500">
+                {nettedWith.length > 0
+                  ? `This settles everything in ${confirming && 'currency' in confirming ? confirming.currency : ''}: what you owe ${sharer}, less what ${sharer} owes you (${nettedWith.map((item) => item.label).join(', ')}). `
+                  : ''}
                 {sharer} will see it as settled. Only do this once the money has
                 been sent.
               </p>
@@ -240,13 +280,16 @@ export default function SettleUpView({
 
 function ItemRow({
   item,
+  sharer,
   disabled,
   onPay,
 }: {
   item: SettleItem;
+  sharer: string;
   disabled: boolean;
   onPay: () => void;
 }) {
+  const owesYou = item.direction === 'owe';
   const changed = !item.settled && item.remaining !== item.sharedAmount;
   return (
     <li
@@ -281,6 +324,7 @@ function ItemRow({
           {[
             item.kind === 'group' ? 'Group' : 'Split',
             item.date ? formatDate(item.date) : null,
+            owesYou ? `${sharer} owes you` : null,
             item.settled ? 'Settled' : null,
             changed
               ? `was ${formatCurrencyAmount(item.sharedAmount, item.currency)}`
@@ -291,13 +335,16 @@ function ItemRow({
         </p>
       </div>
       <div className="flex flex-col items-end gap-1">
-        <span className="text-sm font-semibold tabular-nums text-gray-900">
+        <span
+          className={`text-sm font-semibold tabular-nums ${owesYou ? 'text-emerald-700' : 'text-gray-900'}`}
+        >
+          {owesYou ? '−' : ''}
           {formatCurrencyAmount(
             item.settled ? item.sharedAmount : item.remaining,
             item.currency
           )}
         </span>
-        {item.settled ? null : (
+        {item.settled || owesYou ? null : (
           <button
             type="button"
             disabled={disabled}
