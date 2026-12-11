@@ -4,9 +4,9 @@ import SettleUpView from '@/app/a/s/[token]/SettleUpView';
 import type { SettleLink } from '@/app/a/s/[token]/data';
 
 // Dev-only previews of the settle up link page (/a/s/<token>, kind "settle")
-// with made-up data. "I've paid" is simulated in the browser; nothing is sent.
+// with made-up data. Recording is simulated in the browser; nothing is sent.
 
-const base: Omit<SettleLink, 'items' | 'totals' | 'changed'> = {
+const base: Omit<SettleLink, 'items' | 'totals' | 'credits' | 'changed'> = {
   kind: 'settle',
   status: 'active',
   sharedBy: { name: 'Mei Lin' },
@@ -51,8 +51,10 @@ const item = (
   currency: string,
   sharedAmount: number,
   remaining = sharedAmount,
-  date: string | null = kind === 'split' ? '2026-11-18' : null
+  date: string | null = kind === 'split' ? '2026-11-18' : null,
+  direction: 'owed' | 'owe' = 'owed'
 ) => ({
+  id: `${kind}:${index}`,
   index,
   kind,
   label,
@@ -62,6 +64,7 @@ const item = (
   sharedAmount,
   remaining,
   settled: remaining === 0,
+  direction,
 });
 
 const SCENARIOS: Record<string, SettleLink> = {
@@ -76,6 +79,7 @@ const SCENARIOS: Record<string, SettleLink> = {
       item(3, 'split', 'Grab to airport', 'SGD', 12.8, 12.8, '2026-11-16'),
       item(4, 'split', 'Concert tickets', 'SGD', 148, 148, '2026-11-02'),
     ],
+    credits: [],
     totals: [{ currency: 'SGD', amount: 327.85 }],
   },
   // Paid part since sending: one item settled, one reduced.
@@ -87,9 +91,26 @@ const SCENARIOS: Record<string, SettleLink> = {
       item(1, 'split', 'Hotpot at Haidilao', 'SGD', 38.5, 0, '2026-11-20'),
       item(2, 'split', 'Grab to airport', 'SGD', 12.8, 12.8, '2026-11-16'),
     ],
+    credits: [],
     totals: [{ currency: 'SGD', amount: 59.2 }],
   },
-  // Two currencies: one total and one "I've paid" each.
+  // Both ways: the sharer owes more in MYR and NZD, the friend owes USD.
+  both: {
+    ...base,
+    changed: false,
+    items: [
+      item(0, 'group', 'Penang weekend', 'MYR', 42.27),
+      item(1, 'split', 'Grab to airport', 'USD', 12.8, 12.8, '2026-11-16'),
+      item(2, 'group', 'Flat 12B', 'MYR', 437.26, 437.26, null, 'owe'),
+      item(3, 'split', 'Taxi', 'NZD', 2.33, 2.33, '2026-11-02', 'owe'),
+    ],
+    credits: [
+      { currency: 'MYR', amount: 394.99 },
+      { currency: 'NZD', amount: 2.33 },
+    ],
+    totals: [{ currency: 'USD', amount: 12.8 }],
+  },
+  // Many currencies: each nets on its own.
   multi: {
     ...base,
     changed: false,
@@ -97,7 +118,12 @@ const SCENARIOS: Record<string, SettleLink> = {
       item(0, 'group', 'Tokyo trip', 'JPY', 18400),
       item(1, 'split', 'Omakase dinner', 'JPY', 9600, 9600, '2026-11-10'),
       item(2, 'group', 'Flat 12B', 'SGD', 42.15),
+      item(3, 'group', 'Bangkok', 'THB', 1250),
+      item(4, 'group', 'Hanoi', 'VND', 480000),
+      item(5, 'group', 'Bali', 'IDR', 95000),
+      item(6, 'group', 'Suva', 'FJD', 31.5),
     ],
+    credits: [],
     totals: [
       { currency: 'JPY', amount: 28000 },
       { currency: 'SGD', amount: 42.15 },
@@ -110,6 +136,7 @@ const SCENARIOS: Record<string, SettleLink> = {
       item(0, 'group', 'Penang weekend', 'SGD', 86.4, 0),
       item(1, 'split', 'Grab to airport', 'SGD', 12.8, 0, '2026-11-16'),
     ],
+    credits: [],
     totals: [],
   },
   'no-methods': {
@@ -119,6 +146,7 @@ const SCENARIOS: Record<string, SettleLink> = {
     items: [
       item(0, 'split', 'Hotpot at Haidilao', 'SGD', 38.5, 38.5, '2026-11-20'),
     ],
+    credits: [],
     totals: [{ currency: 'SGD', amount: 38.5 }],
   },
   expired: {
@@ -126,6 +154,7 @@ const SCENARIOS: Record<string, SettleLink> = {
     status: 'expired',
     changed: false,
     items: [],
+    credits: [],
     totals: [],
   },
 };

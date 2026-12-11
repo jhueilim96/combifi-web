@@ -2,27 +2,21 @@
 
 import { SHARE_TOKEN, withFreshImages, type SettleLink } from './data';
 
-/**
- * The friend says they paid, on a settle up link: one item, or everything
- * open in a currency. The Worker records it (pennywise-worker
- * src/groupShareLinks.ts) and returns the page as it now stands.
- */
 export type PaidResult =
   | { status: 'paid'; link: SettleLink }
   /** The amount changed since the page was read: nothing was recorded. */
   | { status: 'changed'; link: SettleLink }
   | null;
 
+/**
+ * Records the items the friend ticked on a settle up link as settled. The
+ * Worker does it (pennywise-worker src/groupShareLinks.ts) and returns the
+ * page as it now stands. `expected` is the signed amount the page showed
+ * (negative when the sharer owes it); the Worker refuses if one has changed.
+ */
 export async function markSettleUpPaid(
   token: string,
-  request: (
-    | { itemIndex: number }
-    | { itemId: string }
-    | { currency: string }
-  ) & {
-    /** The amount the page showed; the Worker refuses if it has changed. */
-    expected?: number;
-  }
+  items: { id: string; expected: number }[]
 ): Promise<PaidResult> {
   if (!SHARE_TOKEN.test(token)) return null;
   const response = await fetch(
@@ -30,7 +24,7 @@ export async function markSettleUpPaid(
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(request),
+      body: JSON.stringify({ items }),
       cache: 'no-store',
     }
   );
