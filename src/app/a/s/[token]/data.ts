@@ -71,6 +71,11 @@ export type SettleLink = {
   expiresAt: string;
   /** Some amount differs from what was sent. */
   changed: boolean;
+  /**
+   * Listed first wherever amounts in several currencies show: the signed-in
+   * viewer's main currency, else the sharer's. Absent from older Workers.
+   */
+  mainCurrency?: string | null;
   /** Net per currency the friend owes. */
   totals: { currency: string; amount: number }[];
   /** Net per currency the sharer owes the friend. */

@@ -21,8 +21,23 @@ type Amount = { currency: string; amount: number };
 const signedAmount = (item: SettleItem) =>
   item.direction === 'owe' ? -item.remaining : item.remaining;
 
+/**
+ * The main currency first, then the largest first, as the app lists amounts.
+ * Without a main currency (older Worker), largest first.
+ */
+export function mainCurrencyFirst(
+  amounts: Amount[],
+  mainCurrency: string | null | undefined
+): Amount[] {
+  return [...amounts].sort(
+    (a, b) =>
+      Number(b.currency === mainCurrency) -
+        Number(a.currency === mainCurrency) || b.amount - a.amount
+  );
+}
+
 /** Net per currency, split by who owes whom. Currencies never mix. */
-function netByDirection(items: SettleItem[]) {
+function netByDirection(items: SettleItem[], mainCurrency?: string | null) {
   const net = new Map<string, number>();
   for (const item of items) {
     const sum = (net.get(item.currency) ?? 0) + signedAmount(item);
@@ -35,7 +50,10 @@ function netByDirection(items: SettleItem[]) {
     if (amount > 0) youOwe.push({ currency, amount });
     if (amount < 0) owesYou.push({ currency, amount: -amount });
   }
-  return { youOwe, owesYou };
+  return {
+    youOwe: mainCurrencyFirst(youOwe, mainCurrency),
+    owesYou: mainCurrencyFirst(owesYou, mainCurrency),
+  };
 }
 
 /**
@@ -65,7 +83,10 @@ export default function SettleUpView({
 
   const items = link.items.filter((item) => !item.settled);
   const chosen = items.filter((item) => selected?.has(item.id));
-  const { youOwe, owesYou } = netByDirection(isSettling ? chosen : items);
+  const { youOwe, owesYou } = netByDirection(
+    isSettling ? chosen : items,
+    link.mainCurrency
+  );
   const sections = [
     { title: 'Groups', items: items.filter((item) => item.kind === 'group') },
     { title: 'Splits', items: items.filter((item) => item.kind === 'split') },
