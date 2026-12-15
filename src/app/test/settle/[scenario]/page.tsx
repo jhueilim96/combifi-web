@@ -187,3 +187,9 @@ export default async function TestSettlePage({
     </main>
   );
 }
+
+// Prerender every scenario, like /test/splits: Cloudflare Pages needs dynamic
+// routes on the edge runtime, and these are only for local development.
+export function generateStaticParams() {
+  return Object.keys(SCENARIOS).map((scenario) => ({ scenario }));
+}
