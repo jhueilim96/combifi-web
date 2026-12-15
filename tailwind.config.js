@@ -49,6 +49,9 @@ module.exports = {
         // Primary buttons: amber with ink text, as in the app.
         brand: { DEFAULT: '#FBCA66', hover: '#F7BF4F', border: '#EDB950', disabled: '#F5CD7E' },
         ink: '#2C2B25',
+        // Money direction, the app's one pair (constants/themeColors.json).
+        'get-back': '#73BC8E',
+        owe: '#F27156',
         // Add these for convenience
         background: 'var(--background)',
         foreground: 'var(--foreground)',

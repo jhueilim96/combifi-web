@@ -38,6 +38,54 @@ export type ShareLink = {
   paymentMethods: SharePaymentMethod[];
 };
 
+/** One group or split on a settle up link, as it stands now. */
+export type SettleItem = {
+  /** Stable id from the Worker (group:…, split:…). */
+  id: string;
+  index: number;
+  kind: 'group' | 'split';
+  label: string;
+  date: string | null;
+  /** groups: the group's image key; null for splits. */
+  avatarKey: string | null;
+  currency: string;
+  /** What was owed when the link was sent. */
+  sharedAmount: number;
+  /** What is still owed now. */
+  remaining: number;
+  settled: boolean;
+  /** owed: the friend owes the sharer; owe: the sharer owes the friend. */
+  direction: 'owed' | 'owe';
+};
+
+/**
+ * A settle up link: everything one friend owes the sharer, across groups and
+ * splits, live (docs/settle-up-link.md in mobile-splitzy).
+ */
+export type SettleLink = {
+  kind: 'settle';
+  status: 'active' | 'expired';
+  sharedBy: { name: string };
+  friendName: string;
+  sharedAt: string;
+  expiresAt: string;
+  /** Some amount differs from what was sent. */
+  changed: boolean;
+  /**
+   * Listed first wherever amounts in several currencies show: the signed-in
+   * viewer's main currency, else the sharer's. Absent from older Workers.
+   */
+  mainCurrency?: string | null;
+  /** Net per currency the friend owes. */
+  totals: { currency: string; amount: number }[];
+  /** Net per currency the sharer owes the friend. */
+  credits: { currency: string; amount: number }[];
+  items: SettleItem[];
+  paymentMethods: SharePaymentMethod[];
+};
+
+export type AnyShareLink = ShareLink | SettleLink;
+
 export const SHARE_TOKEN = /^[A-Za-z0-9]{10}$/;
 
 // Chat apps fetch a link to build its preview; that is not someone opening it.
@@ -68,7 +116,7 @@ async function refreshedImageUrl(imageKey: string) {
 export async function loadShareLink(
   token: string,
   { countOpen }: { countOpen: boolean }
-): Promise<ShareLink | null> {
+): Promise<AnyShareLink | null> {
   if (!SHARE_TOKEN.test(token)) return null;
   const response = await fetch(
     `${process.env.NEXT_PUBLIC_WORKER_BASE_URL}/group-share-links/${token}${
@@ -84,8 +132,13 @@ export async function loadShareLink(
     return null;
   }
 
-  const link = json.data as ShareLink;
-  // QR images are signed links that expire; refresh any that have.
+  return withFreshImages(json.data as AnyShareLink);
+}
+
+/** QR images are signed links that expire; refresh any that have. */
+export async function withFreshImages<T extends AnyShareLink>(
+  link: T
+): Promise<T> {
   link.paymentMethods = await Promise.all(
     link.paymentMethods.map(async (method) => {
       const expired =
